@@ -34,21 +34,33 @@ PARTIES = {
         "emoji": "👥",
         "chairman_role": 1539368046790180914,
         "deputy_role": 1539368112913383444,
-        "member_role": 1539368577243553854
+        "member_role": 1539368577243553854,
+
+        # Начальник Отдела Кадров
+        "hr_role": 1539377893283725332,
+        "hr_name": "Начальник Отдела Кадров"
     },
 
     "Старые Люди": {
         "emoji": "🧓",
         "chairman_role": 1539369993622523959,
         "deputy_role": 1539415975391264848,
-        "member_role": 1539414044954595348
+        "member_role": 1539414044954595348,
+
+        # Начальник отдела кадров
+        "hr_role": 1539662127344914512,
+        "hr_name": "Начальник отдела кадров"
     },
 
     "Яблоня": {
         "emoji": "🍏",
         "chairman_role": 1539385115137015948,
         "deputy_role": 1539415956747714680,
-        "member_role": 1539413338625413191
+        "member_role": 1539413338625413191,
+
+        # Начальник Отдела Кадров
+        "hr_role": 1539653354903568394,
+        "hr_name": "Начальник Отдела Кадров"
     }
 }
 
@@ -146,6 +158,9 @@ def get_member_party(member):
         if settings["member_role"] in role_ids:
             return party_name
 
+        if settings["hr_role"] in role_ids:
+            return party_name
+
     return None
 
 
@@ -189,6 +204,10 @@ def build_message(guild):
 
         lines.append("")
 
+        # =================================================
+        # ПРЕДСЕДАТЕЛЬ
+        # =================================================
+
         chairman = []
 
         for member in guild.members:
@@ -206,6 +225,10 @@ def build_message(guild):
             lines.append(
                 f"👑 **Председатель** — <@{member.id}>"
             )
+
+        # =================================================
+        # ЗАМЕСТИТЕЛИ
+        # =================================================
 
         deputies = []
 
@@ -225,6 +248,32 @@ def build_message(guild):
                 f"🔹 **Зам. Председателя** — <@{member.id}>"
             )
 
+        # =================================================
+        # НАЧАЛЬНИК ОТДЕЛА КАДРОВ
+        # =================================================
+
+        hr_members = []
+
+        for member in guild.members:
+
+            if member.bot:
+                continue
+
+            role_ids = {role.id for role in member.roles}
+
+            if settings["hr_role"] in role_ids:
+                hr_members.append(member)
+
+        for member in hr_members:
+
+            lines.append(
+                f"📋 **{settings['hr_name']}** — <@{member.id}>"
+            )
+
+        # =================================================
+        # ОБЫЧНЫЕ УЧАСТНИКИ
+        # =================================================
+
         members = []
 
         for member in guild.members:
@@ -234,11 +283,17 @@ def build_message(guild):
 
             role_ids = {role.id for role in member.roles}
 
-            # Руководителей не показываем как обычных членов
+            # Председатель не показывается как обычный член
             if settings["chairman_role"] in role_ids:
                 continue
 
+            # Зам. председателя не показывается как обычный член
             if settings["deputy_role"] in role_ids:
+                continue
+
+            # Начальник отдела кадров не показывается
+            # дополнительно как обычный член
+            if settings["hr_role"] in role_ids:
                 continue
 
             if settings["member_role"] in role_ids:
@@ -250,7 +305,19 @@ def build_message(guild):
                 f"👤 **Член партии** — <@{member.id}>"
             )
 
-        if not chairman and not deputies and not members:
+        # =================================================
+        # ЕСЛИ НИКОГО НЕТ
+        # =================================================
+
+        if (
+            not chairman
+            and
+            not deputies
+            and
+            not hr_members
+            and
+            not members
+        ):
 
             lines.append(
                 "▫️ *Нет участников с соответствующими ролями*"
@@ -390,7 +457,6 @@ class TransferPanel(discord.ui.View):
     ):
 
         if interaction.guild is None:
-
             return
 
         if interaction.guild.id != GUILD_ID:
@@ -634,7 +700,6 @@ class ApprovalView(discord.ui.View):
 
             return
 
-        # Открываем окно для причины
         await interaction.response.send_modal(
             RejectReasonModal(
                 self.user_id
@@ -760,7 +825,6 @@ async def create_transfer_request(
             text="Система переводов между партиями"
         )
 
-        # Сообщение заявки со звуком
         message = await channel.send(
 
             content=mention_text,
@@ -848,7 +912,7 @@ async def send_approved_dm(
 
 
 # =========================================================
-# ЛС ОБ ОТКАЗЕ С ПРИЧИНОЙ
+# ЛС ОБ ОТКАЗЕ
 # =========================================================
 
 async def send_rejected_dm(
@@ -985,7 +1049,6 @@ async def approve_request(
 
             return
 
-        # Обе стороны одобрили
         if (
             request["from_approved"]
             and
@@ -1028,7 +1091,7 @@ async def approve_request(
 
 
 # =========================================================
-# ОТКЛОНЕНИЕ С ПРИЧИНОЙ
+# ОТКЛОНЕНИЕ
 # =========================================================
 
 async def reject_request(
@@ -1082,10 +1145,6 @@ async def reject_request(
         channel = interaction.guild.get_channel(
             TRANSFER_CHANNEL_ID
         )
-
-        # =================================================
-        # ОБНОВЛЯЕМ СООБЩЕНИЕ В КАНАЛЕ
-        # =================================================
 
         if channel is not None:
 
@@ -1141,10 +1200,6 @@ async def reject_request(
                 print(
                     f"Ошибка обновления заявки: {e}"
                 )
-
-        # =================================================
-        # ЛС ПОЛЬЗОВАТЕЛЮ
-        # =================================================
 
         if member is not None:
 
@@ -1329,7 +1384,7 @@ async def complete_transfer(
 
 
 # =========================================================
-# ОБНОВЛЕНИЕ СТАТУСА ЗАЯВКИ
+# ОБНОВЛЕНИЕ ЗАЯВКИ
 # =========================================================
 
 async def update_request_message(
